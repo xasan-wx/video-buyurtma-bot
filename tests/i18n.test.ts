@@ -46,9 +46,10 @@ describe("locale fayllari", () => {
       const code = readFileSync(file, "utf8");
       for (const m of code.matchAll(/\b(?:t|tr)\((?:[\w.?]+, )?"([a-z]+\.[\w.]+)"/g)) used.add(m[1]);
       for (const m of code.matchAll(/fail\("\w+", "(\w+)"/g)) used.add("err." + m[1]);
-      for (const m of code.matchAll(/"(err\.\w+)"/g)) used.add(m[1]);
+      // kalit o'zgaruvchi yoki ro'yxat orqali berilgan joylar ham
+      for (const m of code.matchAll(/["'`]((?:web|bot|btn|msg|err|cmd|menu)\.\w+)["'`]/g)) used.add(m[1]);
     }
-    expect(used.size).toBeGreaterThan(80);
+    expect(used.size).toBeGreaterThan(150);
     expect([...used].filter((k) => !(k in DICTS.uz))).toEqual([]);
   });
 
@@ -116,6 +117,22 @@ describe("til tanlash", () => {
   it("menyu tugmasi va buyruqlar har til uchun o'rnatiladi", async () => {
     await setupBotProfile(ctx);
     expect(calls.filter((c) => c.method === "setMyCommands").map((c) => c.payload.language_code)).toEqual([undefined, "uz", "ru", "en"]);
+  });
+});
+
+describe("namuna video", () => {
+  it("qismlab (Range) beriladi, imzosiz berilmaydi", async () => {
+    const m = await ctx.db.media.create({ data: { ownerTgId: 1n, mime: "video/mp4", data: Uint8Array.from(Buffer.from("0123456789")) } });
+    await ctx.db.videoType.create({ data: { name: "v", pricePerMinute: 1n, sampleMediaId: m.id } });
+    await speak(5, "uz");
+    const url = (await request(app).get("/api/me").set(auth(5))).body.types[0].sample as string;
+    const part = await request(app).get(url).set("Range", "bytes=2-4").buffer(true).expect(206);
+    expect([part.headers["content-range"], Buffer.from(part.body).toString()]).toEqual(["bytes 2-4/10", "234"]);
+    const tail = await request(app).get(url).set("Range", "bytes=-3").buffer(true).expect(206);
+    expect(Buffer.from(tail.body).toString()).toBe("789");
+    await request(app).get(url).set("Range", "bytes=20-").expect(416);
+    await request(app).get(url).expect(200);
+    await request(app).get(`/media/${m.id}?sig=bad`).set("Range", "bytes=0-1").expect(404);
   });
 });
 

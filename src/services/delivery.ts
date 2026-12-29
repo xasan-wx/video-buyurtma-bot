@@ -63,7 +63,7 @@ export async function acceptVideo(ctx: Ctx, user: User, orderId: number) {
   const order = await ctx.db.$transaction((tx) => transition(tx, orderId, ["READY"], "COMPLETED"));
   await orderCard(ctx, user.tgId, orderId,
     rich(t(user.lang, "msg.completed", { id: orderId }), t(user.lang, "msg.thanks")), undefined, true);
-  await tellAdmin(ctx, order, `✅ Mijoz buyurtma #${orderId} ni qabul qildi.`);
+  await tellAdmin(ctx, order, rich(`✅ Mijoz buyurtma #${orderId} ni qabul qildi.`));
   return order;
 }
 

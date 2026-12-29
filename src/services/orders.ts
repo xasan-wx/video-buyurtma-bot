@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { User } from "@prisma/client";
 import type { Ctx } from "../context.js";
 import { AppError, fail } from "../errors.js";
+import { formatSom } from "../money.js";
 import { t } from "../i18n.js";
 import { rich, type Rich } from "./rich.js";
 import { getSettings } from "./settings.js";
@@ -156,7 +157,7 @@ export async function confirmOrder(ctx: Ctx, user: User, orderId: number, expect
 
   await orderCard(ctx, user.tgId, order.id,
     rich(t(user.lang, "msg.paid", { id: order.id }), t(user.lang, "msg.paid_text", { price: order.price! })));
-  await tellAdmin(ctx, order, `💰 Buyurtma #${order.id} to'landi, boshlang`, paidKeyboard(order.id));
+  await tellAdmin(ctx, order, rich(`💰 Buyurtma #${order.id} to'landi, boshlang`, `${order.typeName} · ${formatSom(order.price!)}`), paidKeyboard(order.id));
   return { order, already: false };
 }
 
@@ -165,7 +166,7 @@ export async function cancelByUser(ctx: Ctx, user: User, orderId: number) {
   const order = await ctx.db.$transaction((tx) =>
     transition(tx, orderId, ["NEW", "AWAITING_PRICE", "AWAITING_CONFIRM"], "CANCELED"));
   await orderCard(ctx, user.tgId, order.id, rich(t(user.lang, "msg.canceled", { id: order.id })));
-  await tellAdmin(ctx, order, `🚫 Mijoz buyurtma #${order.id} ni bekor qildi.`);
+  await tellAdmin(ctx, order, rich(`🚫 Mijoz buyurtma #${order.id} ni bekor qildi.`));
   return order;
 }
 
@@ -195,6 +196,6 @@ export async function expireOffers(ctx: Ctx) {
     if (!count) continue;
     await orderCard(ctx, o.user.tgId, o.id,
       rich(t(o.user.lang, "msg.expired", { id: o.id }), t(o.user.lang, "msg.expired_text")), undefined, true);
-    await tellAdmin(ctx, o, `⌛ Buyurtma #${o.id}: mijoz muddatida tasdiqlamadi, bekor qilindi.`);
+    await tellAdmin(ctx, o, rich(`⌛ Buyurtma #${o.id}: mijoz muddatida tasdiqlamadi, bekor qilindi.`));
   }
 }

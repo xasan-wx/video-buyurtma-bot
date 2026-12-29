@@ -136,7 +136,7 @@ export async function processIncoming(ctx: Ctx, t: Incoming): Promise<"duplicate
 
   if (result.kind === "matched") await announceCredit(ctx, result.payment.userId, t.amount, result.payment.orderId);
   if (result.kind === "unmatched") {
-    await sendAdmins(ctx, `⚠️ Aniqlanmagan to'lov: ${formatSom(t.amount)}, karta *${t.cardLast4}. Admin panel → To'lovlar.`);
+    await sendAdmins(ctx, rich("⚠️ Aniqlanmagan to'lov", `${formatSom(t.amount)}, karta *${t.cardLast4}`, "Admin panel → To'lovlar."));
   }
   return result.kind;
 }
