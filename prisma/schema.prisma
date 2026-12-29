@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  NEW
+  AWAITING_PRICE
+  AWAITING_CONFIRM
+  PAID
+  IN_PROGRESS
+  READY
+  REVISION
+  COMPLETED
+  REJECTED
+  CANCELED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  EXPIRED
+  CANCELED
+}
+
+enum TransferStatus {
+  MATCHED
+  UNMATCHED
+  ASSIGNED
+  IGNORED
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  tgId      BigInt   @unique
+  firstName String   @default("")
+  username  String?
+  balance   BigInt   @default(0)
+  blocked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  orders      Order[]
+  ledger      LedgerEntry[]
+  payments    Payment[]
+  redemptions PromoRedemption[]
+}
+
+model Admin {
+  tgId      BigInt   @id
+  name      String   @default("")
+  addedBy   BigInt?
+  createdAt DateTime @default(now())
+}
+
+model VideoType {
+  id             Int     @id @default(autoincrement())
+  name           String
+  description    String  @default("")
+  pricePerMinute BigInt
+  sampleMediaId  String?
+  sampleUrl      String?
+  sort           Int     @default(0)
+  active         Boolean @default(true)
+  deleted        Boolean @default(false)
+}
+
+model Language {
+  id             Int     @id @default(autoincrement())
+  name           String
+  pricePerMinute BigInt
+  sort           Int     @default(0)
+  active         Boolean @default(true)
+  deleted        Boolean @default(false)
+}
+
+model Order {
+  id             Int         @id @default(autoincrement())
+  userId         Int
+  user           User        @relation(fields: [userId], references: [id])
+  status         OrderStatus @default(NEW)
+  typeId         Int?
+  typeName       String
+  script         String
+  format         String
+  voice          Boolean     @default(false)
+  languageId     Int?
+  languageName   String?
+  voiceGender    String?
+  note           String      @default("")
+  refLink        String      @default("")
+  imageIds       String[]    @default([])
+  typeRate       BigInt
+  voiceRate      BigInt      @default(0)
+  seconds        Int?
+  price          BigInt?
+  offerExpiresAt DateTime?
+  paidAt         DateTime?
+  claimedById    BigInt?
+  claimedByName  String?
+  videoFileId    String?
+  videoKind      String?
+  revisionsUsed  Int         @default(0)
+  rejectReason   String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  messages OrderMessage[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderMessage {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id])
+  fromAdmin Boolean
+  authorId  BigInt
+  text      String
+  createdAt DateTime @default(now())
+}
+
+model Media {
+  id        String   @id @default(uuid())
+  ownerTgId BigInt
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+}
+
+model LedgerEntry {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  user           User     @relation(fields: [userId], references: [id])
+  amount         BigInt
+  kind           String
+  idempotencyKey String   @unique
+  orderId        Int?
+  adminTgId      BigInt?
+  reason         String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Card {
+  id     Int     @id @default(autoincrement())
+  number String
+  holder String
+  active Boolean @default(true)
+}
+
+model Payment {
+  id         Int           @id @default(autoincrement())
+  userId     Int
+  user       User          @relation(fields: [userId], references: [id])
+  requested  BigInt
+  amount     BigInt
+  openKey    String?       @unique
+  cardNumber String
+  cardHolder String
+  cardLast4  String
+  orderId    Int?
+  status     PaymentStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+  expiresAt  DateTime
+  paidAt     DateTime?
+
+  @@index([amount, cardLast4])
+  @@index([userId])
+}
+
+model IncomingTransfer {
+  id         Int            @id @default(autoincrement())
+  chatId     BigInt
+  messageId  Int
+  amount     BigInt
+  cardLast4  String
+  occurredAt DateTime
+  status     TransferStatus
+  paymentId  Int?
+  userId     Int?
+  assignedBy BigInt?
+  createdAt  DateTime       @default(now())
+
+  @@unique([chatId, messageId])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model BotSession {
+  tgId      BigInt   @id
+  state     String
+  updatedAt DateTime @updatedAt
+}
+
+model PromoCode {
+  id        Int       @id @default(autoincrement())
+  code      String    @unique
+  amount    BigInt
+  maxUses   Int
+  used      Int       @default(0)
+  active    Boolean   @default(true)
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+
+  redemptions PromoRedemption[]
+}
+
+model PromoRedemption {
+  id      Int       @id @default(autoincrement())
+  promoId Int
+  promo   PromoCode @relation(fields: [promoId], references: [id])
+  userId  Int
+  user    User      @relation(fields: [userId], references: [id])
+
+  @@unique([promoId, userId])
+}
+
+model Channel {
+  id     Int    @id @default(autoincrement())
+  chatId String @unique
+  title  String
+  url    String
+}
+
+model Broadcast {
+  id         Int      @id @default(autoincrement())
+  text       String
+  status     String   @default("running")
+  total      Int      @default(0)
+  sent       Int      @default(0)
+  failed     Int      @default(0)
+  lastUserId Int      @default(0)
+  createdBy  BigInt
+  createdAt  DateTime @default(now())
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  adminTgId BigInt
+  action    String
+  details   String   @default("")
+  createdAt DateTime @default(now())
+}
