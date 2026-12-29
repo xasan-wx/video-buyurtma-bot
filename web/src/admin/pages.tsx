@@ -1,19 +1,59 @@
 import { useEffect, useState } from "react";
 import { api, fromTiyin, som, toast, toTiyin, when } from "../lib";
-import { Button, Card, Field, Loading, Muted, Title, useAction, useLoad } from "../ui";
+import { Button, Card, Field, Loading, Muted, Section, Title, useAction, useLoad } from "../ui";
+
+type Period = { revenue: string; topups: string; orders: number; users: number };
+type StatsData = Record<"day" | "week" | "month", Period> & { series: { date: string; revenue: string }[] };
+
+/** Oxirgi 14 kun tushumi: bitta qator, bosilganda o'sha kun qiymati ko'rinadi. */
+function Chart({ series }: { series: StatsData["series"] }) {
+  const [picked, setPicked] = useState(series.length - 1);
+  const values = series.map((d) => Math.max(Number(d.revenue), 0));
+  const max = Math.max(...values, 1);
+  const day = (date: string) => `${date.slice(8)}.${date.slice(5, 7)}`;
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="font-semibold">14 kunlik tushum</div>
+        <Muted>{day(series[picked].date)}: <span className="font-semibold text-ink">{som(series[picked].revenue)}</span></Muted>
+      </div>
+      <div className="flex h-36 items-end gap-0.5 border-b border-line">
+        {series.map((d, i) => (
+          <button key={d.date} type="button" aria-label={`${day(d.date)}: ${som(d.revenue)}`} onClick={() => setPicked(i)} className="flex h-full flex-1 items-end">
+            <span className={`block w-full rounded-t-[4px] ${i === picked ? "bg-lilac" : "bg-violet"}`} style={{ height: `${Math.max((values[i] / max) * 100, 2)}%` }} />
+          </button>
+        ))}
+      </div>
+      <div className="flex justify-between text-sm text-soft"><span>{day(series[0].date)}</span><span>{day(series[series.length - 1].date)}</span></div>
+    </Card>
+  );
+}
 
 export function Stats() {
-  const { data, error } = useLoad<Record<string, { revenue: string; topups: string; orders: number; users: number }>>(() => api("/admin/stats"));
-  if (!data) return <Loading error={error} />;
+  const { data, error, reload } = useLoad<StatsData>(() => api("/admin/stats"));
+  if (!data) return <Loading error={error} retry={reload} />;
+  const tile = (label: string, value: string | number, wide = false) => (
+    <Card className={wide ? "col-span-2 flex flex-wrap items-baseline justify-between gap-2" : ""}>
+      <Muted>{label}</Muted><div className="text-xl font-bold tabular-nums">{value}</div>
+    </Card>
+  );
   return (
     <div className="space-y-3">
-      {[["day", "Bugun"], ["week", "7 kun"], ["month", "30 kun"]].map(([k, label]) => (
-        <Card key={k}>
-          <Muted>{label}</Muted>
-          <div className="text-2xl font-bold text-green">{som(data[k].revenue)}</div>
-          <div>Buyurtmalar: {data[k].orders} · Yangi mijozlar: {data[k].users}</div>
-          <Muted>Balans to'ldirishlar: {som(data[k].topups)}</Muted>
-        </Card>
+      <Card>
+        <Muted>Bugungi tushum</Muted>
+        <div className="text-3xl font-bold text-green tabular-nums">{som(data.day.revenue)}</div>
+      </Card>
+      <Chart series={data.series} />
+      {([["day", "Bugun"], ["week", "7 kun"], ["month", "30 kun"]] as const).map(([k, label]) => (
+        <section key={k} className="space-y-2">
+          <Section>{label}</Section>
+          <div className="grid grid-cols-2 gap-2">
+            {tile("Tushum", som(data[k].revenue), true)}
+            {tile("To'ldirishlar", som(data[k].topups), true)}
+            {tile("Buyurtmalar", data[k].orders)}
+            {tile("Yangi mijozlar", data[k].users)}
+          </div>
+        </section>
       ))}
     </div>
   );
@@ -94,10 +134,11 @@ export function Payments() {
         </Card>
       ))}
       <Title>So'nggi to'lovlar</Title>
+      {!data.payments.length && <Muted>Yo'q.</Muted>}
       {data.payments.map((p: any) => (
         <Card key={p.id} className="flex justify-between gap-2">
           <div><div>{p.customer} · №{p.userId}</div><Muted>{when(p.createdAt)} · *{p.cardLast4}</Muted></div>
-          <div className="text-right"><div>{som(p.amount)}</div><Muted>{label[p.status]}</Muted></div>
+          <div className="text-right"><div className="font-semibold tabular-nums">{som(p.amount)}</div><Muted className={p.status === "PAID" ? "!text-green" : p.status === "PENDING" ? "!text-amber" : ""}>{label[p.status]}</Muted></div>
         </Card>
       ))}
     </div>

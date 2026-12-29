@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { tg } from "../lib";
+import { hapticSelect, tg } from "../lib";
+import { setLang } from "../i18n";
 import { Stats, Users, Payments, Broadcasts, Settings, Admins, Audit } from "./pages";
 import { AdminOrders, AdminOrder } from "./orders";
 import { Types, Languages, Cards, Promos, Channels } from "./crud";
@@ -10,6 +11,9 @@ const TABS = {
   settings: "Sozlamalar", admins: "Adminlar", audit: "Jurnal",
 };
 type Tab = keyof typeof TABS;
+
+// Admin panel o'zbekcha
+setLang("uz", false);
 
 export function AdminApp() {
   const [tab, setTab] = useState<Tab>("orders");
@@ -27,14 +31,21 @@ export function AdminApp() {
 
   return (
     <div className="safe mx-auto max-w-3xl">
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
+      <header className="mb-3 flex items-center gap-3">
+        <img src="/logo.webp" alt="" width={40} height={40} className="h-10 w-10 rounded-md" />
+        <div className="min-w-0 flex-1 text-xl font-bold">Davrix <span className="text-lilac">Admin</span></div>
+        <a href={"/" + location.hash} className="flex min-h-11 items-center text-lilac">Mini App</a>
+      </header>
+      <nav className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {(Object.keys(TABS) as Tab[]).map((k) => (
-          <button key={k} onClick={() => { setTab(k); setOrderId(0); }}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm ${tab === k ? "bg-violet text-white" : "bg-card text-muted"}`}>
+          <button key={k} type="button" aria-current={tab === k} onClick={(e) => {
+            hapticSelect(); setTab(k); setOrderId(0); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest" });
+          }}
+            className={`min-h-11 shrink-0 rounded-full px-4 text-base transition active:scale-95 ${tab === k ? "bg-violet font-semibold text-white" : "bg-surface text-soft"}`}>
             {TABS[k]}
           </button>
         ))}
-      </div>
+      </nav>
       {tab === "stats" && <Stats />}
       {tab === "orders" && (orderId ? <AdminOrder key={orderId} id={orderId} back={() => setOrderId(0)} /> : <AdminOrders open={setOrderId} />)}
       {tab === "types" && <Types />}
