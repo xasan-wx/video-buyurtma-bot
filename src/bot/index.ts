@@ -5,6 +5,10 @@ import { upsertUser } from "../services/users.js";
 import { getSettings } from "../services/settings.js";
 import { missingChannels } from "../services/channels.js";
 import { webAppButton } from "../services/notify.js";
+import { AppError } from "../errors.js";
+import { clearState, getState } from "../services/session.js";
+import { adminText, setupAdminBot } from "./admin.js";
+import { customerText, setupCustomerBot } from "./customer.js";
 
 /** Oddiy flood himoyasi: 10 soniyada 30 ta yangilanishdan ortig'i e'tiborsiz qoldiriladi. */
 function floodGuard() {
@@ -57,6 +61,24 @@ export function setupBot(bot: Bot, ctx: Ctx) {
   pm.callbackQuery("c:sub", async (c) => {
     await c.answerCallbackQuery();
     await sendStart(ctx, c);
+  });
+  pm.command("cancel", async (c) => {
+    await clearState(ctx, BigInt(c.from.id));
+    await c.reply("Bekor qilindi.");
+  });
+  setupAdminBot(bot, ctx);
+  setupCustomerBot(bot, ctx);
+  pm.on("message:text", async (c) => {
+    const state = await getState(ctx, BigInt(c.from.id));
+    const text = c.message.text;
+    if (!state || text.startsWith("/")) return void (await sendStart(ctx, c));
+    try {
+      if (!(await adminText(ctx, c, state, text)) && !(await customerText(ctx, c, state, text))) await sendStart(ctx, c);
+    } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      await clearState(ctx, BigInt(c.from.id));
+      await c.reply(e.message);
+    }
   });
   bot.catch((err) => console.error("Bot xatosi:", err.error instanceof Error ? err.error.message : err.error));
 }

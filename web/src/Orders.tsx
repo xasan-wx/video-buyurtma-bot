@@ -53,7 +53,7 @@ export function OrderPage({ id, me, nav }: { id: number; me: Me; nav: Nav }) {
 
   const confirm = () => run(async () => {
     try {
-      await api(`/orders/${id}/confirm`, {});
+      await api(`/orders/${id}/confirm`, { price: o.price });
       toast("Tasdiqlandi. Pul balansdan yechildi.");
     } catch (e) {
       if (e instanceof ApiError && e.code === "insufficient") {

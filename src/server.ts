@@ -5,6 +5,7 @@ import { loadEnv } from "./env.js";
 import type { Ctx } from "./context.js";
 import { createApp } from "./api/app.js";
 import { setupBot } from "./bot/index.js";
+import { expireOffers } from "./services/orders.js";
 
 const env = loadEnv();
 const db = new PrismaClient();
@@ -24,7 +25,12 @@ if (env.botDisabled) {
   });
 }
 
+const jobs = setInterval(() => {
+  expireOffers(ctx).catch((e) => console.error("Taklif muddati tekshiruvi:", (e as Error).message));
+}, 60_000);
+
 async function shutdown() {
+  clearInterval(jobs);
   if (!env.botDisabled) await bot.stop();
   server.close();
   await db.$disconnect();

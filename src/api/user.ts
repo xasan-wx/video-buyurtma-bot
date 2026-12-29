@@ -2,11 +2,12 @@ import express, { Router } from "express";
 import type { Ctx } from "../context.js";
 import { AppError } from "../errors.js";
 import { getSettings } from "../services/settings.js";
-import { createOrder } from "../services/orders.js";
+import { createOrder, confirmOrder, cancelByUser, answerQuestion } from "../services/orders.js";
 import { saveMedia, mediaUrl, MAX_IMAGE } from "../services/media.js";
 import { missingChannels } from "../services/channels.js";
 import { handle, idParam, userLimit, type AuthRequest } from "./common.js";
 import { orderView } from "./view.js";
+import { clearState } from "../services/session.js";
 
 export function userRoutes(ctx: Ctx) {
   const r = Router();
@@ -75,6 +76,21 @@ export function userRoutes(ctx: Ctx) {
     await requireSubscribed(req);
     const { order } = await createOrder(ctx, req.user, req.body);
     return orderView(ctx, order);
+  }));
+
+  r.post("/orders/:id/confirm", strict, handle(async (req) => {
+    const price = typeof req.body?.price === "string" && /^\d{1,15}$/.test(req.body.price) ? BigInt(req.body.price) : undefined;
+    const { order } = await confirmOrder(ctx, req.user, idParam(req), price);
+    return orderView(ctx, order);
+  }));
+
+  r.post("/orders/:id/cancel", strict, handle(async (req) => {
+    return orderView(ctx, await cancelByUser(ctx, req.user, idParam(req)));
+  }));
+
+  r.post("/orders/:id/answer", strict, handle(async (req) => {
+    await answerQuestion(ctx, req.user, idParam(req), req.body?.text);
+    await clearState(ctx, req.user.tgId);
   }));
 
   return r;
