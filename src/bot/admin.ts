@@ -6,6 +6,7 @@ import { formatDuration, formatSom, parseMinutes } from "../money.js";
 import { clearState, getState, setState, type BotState } from "../services/session.js";
 import { askQuestion, claim, quote, rejectOrder, sendOffer, startWork, type Actor } from "../services/admin-orders.js";
 import { sendClaudePrompt } from "../services/format.js";
+import { DELIVERABLE, deliverVideo, type VideoKind } from "../services/delivery.js";
 
 export const actorOf = (c: Context): Actor => ({
   tgId: BigInt(c.from!.id),
@@ -54,7 +55,35 @@ export async function adminText(ctx: Ctx, c: Context, state: BotState, text: str
   return true;
 }
 
+async function onFile(ctx: Ctx, c: Context, fileId: string, kind: VideoKind) {
+  const actor = actorOf(c);
+  const state = await getState(ctx, actor.tgId);
+  if (state?.k !== "video" && state?.k !== "videoConfirm") {
+    const waiting = await ctx.db.order.findMany({
+      where: { status: { in: [...DELIVERABLE] }, OR: [{ claimedById: null }, { claimedById: actor.tgId }] },
+      orderBy: { id: "asc" }, take: 20,
+    });
+    const kb = new InlineKeyboard();
+    for (const o of waiting) kb.text(`#${o.id} · ${o.typeName.slice(0, 30)}`, `a:video:${o.id}`).row();
+    await c.reply(waiting.length ? "Qaysi buyurtma uchun? Tanlang, keyin videoni qayta yuboring." : "Video kutayotgan buyurtma yo'q.",
+      { reply_markup: kb });
+    return;
+  }
+  const order = await ctx.db.order.findUniqueOrThrow({ where: { id: state.orderId }, include: { user: true } });
+  await setState(ctx, actor.tgId, { k: "videoConfirm", orderId: order.id, fileId, kind });
+  await c.reply(
+    `Bu video buyurtma #${order.id} uchun.\nMijoz: ${order.user.firstName}${order.user.username ? " (@" + order.user.username + ")" : ""}\nTur: ${order.typeName}, ${order.format}\n\nYuborilsinmi?`,
+    { reply_markup: new InlineKeyboard().text("📤 Ha, yuborish", `a:vsend:${order.id}`).text("Yo'q", `a:vno:${order.id}`) },
+  );
+}
+
 export function setupAdminBot(bot: Bot, ctx: Ctx) {
+  bot.chatType("private").on(["message:video", "message:document"], async (c, next) => {
+    if (!(await isAdmin(ctx, BigInt(c.from.id)))) return next();
+    const { video, document } = c.message;
+    await onFile(ctx, c, (video ?? document)!.file_id, video ? "video" : "document");
+  });
+
   bot.chatType("private").callbackQuery(/^a:([a-z]+):(\d+)$/, async (c) => {
     const actor = actorOf(c);
     if (!(await isAdmin(ctx, actor.tgId))) return void (await c.answerCallbackQuery("Ruxsat yo'q"));
@@ -88,6 +117,22 @@ export function setupAdminBot(bot: Bot, ctx: Ctx) {
       } else if (action === "start") {
         await startWork(ctx, actor, orderId);
         await c.reply(`Buyurtma #${orderId}: tayyorlanmoqda.`);
+      } else if (action === "video") {
+        const o = await claim(ctx, actor, orderId);
+        if (!(DELIVERABLE as readonly string[]).includes(o.status)) throw new AppError("bad_state", "Bu buyurtmaga hozir video yuborilmaydi");
+        await setState(ctx, actor.tgId, { k: "video", orderId });
+        await c.reply(`Buyurtma #${orderId}: videoni shu yerga yuboring (video yoki fayl).`);
+      } else if (action === "vsend") {
+        const state = await getState(ctx, actor.tgId);
+        // Holatni o'chirish atomik: ikki marta bosilsa video bir marta ketadi
+        if (state?.k !== "videoConfirm" || state.orderId !== orderId || !(await clearState(ctx, actor.tgId))) {
+          throw new AppError("stale", "Videoni qaytadan yuboring");
+        }
+        await deliverVideo(ctx, actor, orderId, state.fileId, state.kind);
+        await c.reply(`Video mijozga yuborildi (#${orderId}).`);
+      } else if (action === "vno") {
+        await clearState(ctx, actor.tgId);
+        await c.reply("Bekor qilindi.");
       } else {
         return void (await c.answerCallbackQuery());
       }

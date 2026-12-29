@@ -11,6 +11,7 @@ import { orderView } from "./view.js";
 import { clearState } from "../services/session.js";
 import { createPayment, cancelPayment } from "../services/payments.js";
 import type { Payment } from "@prisma/client";
+import { acceptVideo, requestFix, resendVideo } from "../services/delivery.js";
 
 export function userRoutes(ctx: Ctx) {
   const r = Router();
@@ -94,6 +95,18 @@ export function userRoutes(ctx: Ctx) {
   r.post("/orders/:id/answer", strict, handle(async (req) => {
     await answerQuestion(ctx, req.user, idParam(req), req.body?.text);
     await clearState(ctx, req.user.tgId);
+  }));
+
+  r.post("/orders/:id/video", strict, handle(async (req) => {
+    await resendVideo(ctx, req.user, idParam(req));
+  }));
+
+  r.post("/orders/:id/accept", strict, handle(async (req) => {
+    return orderView(ctx, await acceptVideo(ctx, req.user, idParam(req)));
+  }));
+
+  r.post("/orders/:id/fix", strict, handle(async (req) => {
+    return orderView(ctx, await requestFix(ctx, req.user, idParam(req), req.body?.text));
   }));
 
   const paymentView = (p: Payment) => ({
