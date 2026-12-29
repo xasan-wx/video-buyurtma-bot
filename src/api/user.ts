@@ -11,6 +11,7 @@ import { orderView } from "./view.js";
 import { clearState } from "../services/session.js";
 import { createPayment, cancelPayment } from "../services/payments.js";
 import type { Payment } from "@prisma/client";
+import { redeemPromo } from "../services/promo.js";
 import { acceptVideo, requestFix, resendVideo } from "../services/delivery.js";
 
 export function userRoutes(ctx: Ctx) {
@@ -128,6 +129,11 @@ export function userRoutes(ctx: Ctx) {
 
   r.post("/topups/:id/cancel", strict, handle(async (req) => {
     await cancelPayment(ctx, req.user, idParam(req));
+  }));
+
+  r.post("/promo", strict, handle(async (req) => {
+    const { code } = z.object({ code: z.string().min(1).max(32) }).parse(req.body);
+    return { amount: await redeemPromo(ctx, req.user, code) };
   }));
 
   r.get("/history", handle(async (req) => {

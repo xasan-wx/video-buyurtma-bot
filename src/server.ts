@@ -7,6 +7,7 @@ import { createApp } from "./api/app.js";
 import { setupBot } from "./bot/index.js";
 import { expireOffers } from "./services/orders.js";
 import { expirePayments } from "./services/payments.js";
+import { resumeBroadcasts } from "./services/broadcast.js";
 import { startCardXabar } from "./cardxabar/listener.js";
 
 const env = loadEnv();
@@ -27,6 +28,7 @@ if (env.botDisabled) {
   });
 }
 
+await resumeBroadcasts(ctx);
 const stopCardXabar = await startCardXabar(ctx);
 const jobs = setInterval(() => {
   expireOffers(ctx).catch((e) => console.error("Taklif muddati tekshiruvi:", (e as Error).message));

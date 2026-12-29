@@ -7,6 +7,7 @@ import type { Ctx } from "../context.js";
 import { checkMediaSig } from "../services/media.js";
 import { authenticate, errorHandler, userLimit } from "./common.js";
 import { userRoutes } from "./user.js";
+import { adminRoutes } from "./admin.js";
 
 export function createApp(ctx: Ctx) {
   const app = express();
@@ -33,6 +34,7 @@ export function createApp(ctx: Ctx) {
   app.use("/api", rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: "draft-8", legacyHeaders: false }));
   // Auth body o'qishdan oldin: imzosiz so'rovlar katta body yubora olmaydi
   app.use("/api", authenticate(ctx), userLimit(240), express.json({ limit: "1mb" }));
+  app.use("/api/admin", adminRoutes(ctx));
   app.use("/api", userRoutes(ctx));
   app.use("/api", (_req, res) => void res.status(404).json({ error: "not_found", message: "Topilmadi" }));
 

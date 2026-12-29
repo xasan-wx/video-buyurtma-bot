@@ -5,11 +5,16 @@ import { upsertUser } from "../services/users.js";
 import { answerQuestion, cancelByUser, confirmOrder, findOwn } from "../services/orders.js";
 import { clearState, setState, type BotState } from "../services/session.js";
 import { webAppButton } from "../services/notify.js";
+import { isAdmin } from "../auth.js";
+import { getSettings } from "../services/settings.js";
 import { acceptVideo, canFix, requestFix, resendVideo } from "../services/delivery.js";
 
 async function activeUser(ctx: Ctx, c: Context) {
   const user = await upsertUser(ctx, c.from!);
-  if (user.blocked) throw new AppError("blocked", "Hisobingiz bloklangan");
+  if (!(await isAdmin(ctx, user.tgId))) {
+    if (user.blocked) throw new AppError("blocked", "Hisobingiz bloklangan");
+    if ((await getSettings(ctx)).maintenance) throw new AppError("maintenance", "Texnik ishlar olib borilmoqda");
+  }
   return user;
 }
 

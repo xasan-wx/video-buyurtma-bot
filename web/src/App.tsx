@@ -49,7 +49,7 @@ export function MiniApp() {
     return () => button.offClick(nav.back);
   }, [stack.length]);
 
-  useEffect(() => window.scrollTo(0, 0), [screen]);
+  useEffect(() => { window.scrollTo(0, 0); }, [screen]);
 
   if (!me.data) return <div className="safe"><Loading error={me.error} /></div>;
   const data = me.data;
