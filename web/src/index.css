@@ -1,30 +1,92 @@
 @import "tailwindcss";
 
+/* ───── Davrix Video design tokenlari: barcha ekranlar shundan foydalanadi ───── */
 @theme {
+  /* Ranglar. Yashil faqat asosiy tugma va muvaffaqiyat, binafsha urg'u uchun */
   --color-bg: #0a0a0c;
-  --color-card: #141418;
-  --color-line: #26262d;
-  --color-muted: #8b8b96;
+  --color-surface: #141418;
+  --color-raised: #1d1d23;
+  --color-line: #2b2b34;
+  --color-ink: #f4f4f7;
+  --color-soft: #b6b6c2;
   --color-green: #2fdb7f;
   --color-violet: #7c5cff;
+  --color-lilac: #b3a1ff;
+  --color-danger: #ff7a7a;
+  --color-amber: #ffc261;
+
+  /* Shrift: tizim shrifti (yuklanmaydi). 14px dan kichik o'lcham yo'q */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.125rem;
+
+  /* Radius */
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+
+  /* Animatsiya: 300ms dan uzun emas (bayramdan tashqari) */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: var(--ease-out);
+  --animate-enter: enter 220ms var(--ease-out) both;
+  --animate-pop: pop 280ms var(--ease-out) both;
+  --animate-live: live 1.6s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.85); } }
+  @keyframes live { 50% { box-shadow: 0 0 0 7px rgb(124 92 255 / 0); } from, to { box-shadow: 0 0 0 0 rgb(124 92 255 / 0.55); } }
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 }
 
 :root { color-scheme: dark; }
-html, body { background: var(--color-bg); color: #f2f2f5; -webkit-tap-highlight-color: transparent; }
-body { font-family: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; overscroll-behavior-y: none; }
+html, body { background: var(--color-bg); color: var(--color-ink); -webkit-tap-highlight-color: transparent; }
+body { font-family: var(--font-sans); line-height: 1.45; overscroll-behavior-y: none; }
 
 .safe {
-  padding-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px) + 16px);
-  padding-bottom: calc(var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 24px);
+  --safe-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  padding-top: calc(var(--safe-top) + 16px);
+  padding-bottom: calc(var(--safe-bottom) + 24px);
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
+.dock { padding-bottom: calc(var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 12px); }
 
 /* iOS input'ga bosganda kattalashtirmasligi uchun 16px */
-input, textarea, select {
-  width: 100%; font-size: 16px; background: var(--color-card); border: 1px solid var(--color-line);
-  border-radius: 14px; padding: 12px 14px; color: inherit; outline: none;
+input:not([type="checkbox"]):not([type="file"]), textarea, select {
+  width: 100%; min-height: 48px; font-size: 16px; background: var(--color-surface); border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg); padding: 12px 14px; color: inherit; outline: none;
 }
+textarea { resize: vertical; }
+input[type="file"]:not(.sr-only) { width: 100%; min-height: 48px; font-size: 14px; color: var(--color-soft); }
+input[type="file"]::file-selector-button {
+  min-height: 44px; margin-right: 12px; padding: 0 16px; border: 0; border-radius: var(--radius-lg);
+  background: var(--color-raised); color: var(--color-ink); font: inherit; font-weight: 600;
+}
+::placeholder { color: #8f8f9d; }
 input:focus, textarea:focus, select:focus { border-color: var(--color-violet); }
-input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--color-green); }
-input[type="file"] { padding: 9px; font-size: 14px; }
+input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--color-green); }
+button, a { touch-action: manipulation; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--color-lilac); outline-offset: 2px; }
+
+.skeleton {
+  background: linear-gradient(100deg, var(--color-surface) 30%, var(--color-raised) 50%, var(--color-surface) 70%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+/* Namuna bo'lmaganda ko'rinadigan sokin kino foni */
+.stage { background: radial-gradient(120% 90% at 20% 0%, #2a2250 0%, #17151f 55%, #101013 100%); }
+
+.confetti { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; pointer-events: none; animation: fall 1.8s cubic-bezier(0.3, 0.4, 0.6, 1) both; }
+@keyframes fall { to { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--rot)); opacity: 0.6; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .confetti { display: none; }
+}
