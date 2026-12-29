@@ -1,0 +1,22 @@
+# Qarorlar
+
+- Taklif muddati tugasa buyurtma "bekor qilindi" bo'ladi (tasdiqlangan reja).
+- "Tayyorlanmoqda" holatiga admin "Boshladim" tugmasi bilan o'tkazadi.
+- Balansga amalda o'tkazilgan (unikal) summa tushadi.
+- "Yangi" = hali hech bir admin olmagan; birinchi admin amali uni "narx kutilmoqda" qiladi.
+- Band buyurtmani faqat bosh admin (ADMIN_IDS) bo'shatadi; adminlarni ham faqat bosh admin qo'shadi va o'chiradi.
+- "Tayyor" buyurtmalar ochiq buyurtmalar limitiga kirmaydi.
+- Promo-kod narxga chegirma emas, balansga belgilangan summa qo'shadi; har mijoz bir kodni bir marta ishlatadi.
+- Ovoz narxi har bir tilga alohida; "boshqa til" narxi Sozlamalarda.
+- Tuzatish so'rovlari soni buyurtma bo'yicha sanaladi; limitdan keyin mijoz yordamga yozadi.
+- Tushum statistikasi = buyurtma to'lovlari minus qaytarishlar; "kun" Toshkent yarim tunidan.
+- Unikal summa: so'ralgan summaga 1–99 so'm (band bo'lsa 1–999) qo'shiladi; ishlatilgan summa 24 soat qayta berilmaydi.
+- Muddati o'tgan to'lov xabari vaqti 15 daqiqa ichida bo'lsa (server o'chiq bo'lgan) baribir hisoblanadi.
+- CardXabar birinchi ulanishda eski tarixni o'qimaydi, faqat keyingi xabarlarni.
+- Bot kanalni tekshira olmasa (admin emas) mijoz bloklanmaydi.
+- Namuna rasm va videolar bazada saqlanadi (rasm 5 MB, video 20 MB gacha); tayyor videolar faqat Telegram file_id.
+- Bot webhook emas, long polling bilan ishlaydi: sozlash sodda, bitta nusxa yetarli.
+- Testlar va lokal ishlab chiqish uchun `embedded-postgres` (Docker shart emas).
+- Prisma 6 (7/8 sozlash usuli boshqacha, 6 barqaror).
+- Boshlang'ich narxlar o'rinbosar: "O'zim yozaman" 50 000, har til 10 000 so'm/daqiqa — admin panelda o'zgartiring.
+- `npm audit --force` ishlatilmadi: ogohlantirishlar mijoz ma'lumoti yetmaydigan qismlarda.
