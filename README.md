@@ -89,6 +89,12 @@ Botda `/start` → **Admin panel**:
 3. **Sozlamalar**: "O'zim yozaman" narxi, minimal narx, limitlar, yordam username.
 4. Kichik summada bitta haqiqiy to'ldirish qilib, avtomatik tushishini tekshiring.
 
+## Tillar va ko'rinish
+- Matnlar `locales/uz.json`, `ru.json`, `en.json` da. **Yangi til = shu papkaga bitta fayl** (`meta.*` kalitlari bilan); bot, Mini App, buyruqlar va admin formasidagi tarjima maydonlari o'zi qo'shiladi. Kalit yetishmasa `npm test` yiqiladi.
+- Admin paneli va adminga boradigan xabarlar o'zbekcha. Mijozga uning tilida boradi.
+- Dizayn tokenlari: `web/src/index.css`. Logotip: `assets/logo.jpg` (bot), `web/public/logo.webp` (Mini App).
+- Skrinshotlar: `npm run build && npx tsx scripts/screenshots.ts`, keyin `python scripts/contact-sheet.py` (Chrome va Pillow kerak). Natija `screenshots/` da, gitga kirmaydi.
+
 ## Buyurtma yo'li
 yangi → narx kutilmoqda → tasdiq kutilmoqda → to'landi → tayyorlanmoqda → tayyor → yakunlandi
 (yon yo'llar: tuzatishda, rad etildi, bekor qilindi). Noto'g'ri o'tish serverda bloklanadi.
