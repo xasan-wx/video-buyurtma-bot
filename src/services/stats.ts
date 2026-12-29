@@ -20,5 +20,20 @@ export async function stats(ctx: Ctx) {
       users: await ctx.db.user.count({ where: { createdAt } }),
     };
   }
-  return out;
+  return { ...out, series: await dailyRevenue(ctx, today) };
+}
+
+/** Panel grafigi: oxirgi 14 kunning har biri uchun tushum (faqat o'qish). */
+async function dailyRevenue(ctx: Ctx, today: number) {
+  const from = today - 13 * DAY;
+  const rows = await ctx.db.ledgerEntry.findMany({
+    where: { kind: { in: ["order_pay", "order_refund"] }, createdAt: { gte: new Date(from) } },
+    select: { amount: true, createdAt: true },
+  });
+  const sums = Array.from({ length: 14 }, () => 0n);
+  for (const r of rows) {
+    const i = Math.floor((r.createdAt.getTime() - from) / DAY);
+    if (i >= 0 && i < 14) sums[i] -= r.amount;
+  }
+  return sums.map((v, i) => ({ date: new Date(from + i * DAY + 5 * 3600_000).toISOString().slice(0, 10), revenue: v.toString() }));
 }

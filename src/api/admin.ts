@@ -2,6 +2,7 @@ import express, { Router } from "express";
 import { z } from "zod";
 import type { Ctx } from "../context.js";
 import { AppError } from "../errors.js";
+import { formatMoney, isLang, langOf, t } from "../i18n.js";
 import { formatSom, parseMinutes } from "../money.js";
 import { askQuestion, cancelByAdmin, claim, quote, rejectOrder, release, sendOffer, startWork, type Actor } from "../services/admin-orders.js";
 import { claudePrompt } from "../services/format.js";
@@ -26,6 +27,7 @@ const actorOf = (req: AuthRequest): Actor => ({
 const money = z.string().regex(/^\d{1,13}$/, "Summa noto'g'ri").transform(BigInt);
 const typeSchema = z.object({
   name: z.string().trim().min(1).max(60),
+  i18n: z.record(z.string().refine(isLang), z.object({ name: z.string().max(60).default(""), description: z.string().max(500).default("") })).default({}),
   description: z.string().max(500).default(""),
   pricePerMinute: money,
   sampleMediaId: z.string().uuid().nullable().default(null),
@@ -33,7 +35,7 @@ const typeSchema = z.object({
   sort: z.number().int().min(-10000).max(10000).default(0),
   active: z.boolean().default(true),
 });
-const languageSchema = typeSchema.pick({ name: true, pricePerMinute: true, sort: true, active: true });
+const languageSchema = typeSchema.pick({ name: true, i18n: true, pricePerMinute: true, sort: true, active: true });
 const cardSchema = z.object({
   number: z.string().transform((s) => s.replace(/\s/g, "")).pipe(z.string().regex(/^\d{16}$/, "Karta raqami 16 ta raqam")),
   holder: z.string().trim().min(1).max(60),
@@ -81,7 +83,10 @@ export function adminRoutes(ctx: Ctx) {
       ...orderView(ctx, o),
       claimedByName: o.claimedByName,
       claimedByOther: o.claimedById !== null && o.claimedById !== req.user.tgId,
-      customer: { id: o.user.id, tgId: o.user.tgId, name: o.user.firstName, username: o.user.username },
+      customer: {
+        id: o.user.id, tgId: o.user.tgId, name: o.user.firstName, username: o.user.username,
+        lang: t(langOf(o.user.lang), "meta.name"),
+      },
       prompt: claudePrompt(o),
     };
   }));
@@ -189,7 +194,9 @@ export function adminRoutes(ctx: Ctx) {
     }));
     if (applied) {
       await log(req, "balance", `mijoz ${user.tgId}: ${formatSom(body.amount)}, ${body.reason}`);
-      await send(ctx, user.tgId, `Balansingiz o'zgartirildi: ${body.amount > 0n ? "+" : ""}${formatSom(body.amount)}\nSabab: ${body.reason}`);
+      const sign = body.amount > 0n ? "+" : "";
+      const changed = t(user.lang, "msg.balance_changed", { amount: sign + formatMoney(user.lang, body.amount) });
+      await send(ctx, user.tgId, `${changed}\n${t(user.lang, "msg.reason", { reason: body.reason })}`);
     }
   }));
   r.post("/users/:id/block", handle(async (req) => {

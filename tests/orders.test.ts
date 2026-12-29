@@ -24,7 +24,8 @@ describe("splitText", () => {
 });
 
 describe("/start", () => {
-  it("mijozga bitta, adminga ikkita tugma", async () => {
+  it("til tanlangach mijozga bitta, adminga ikkita tugma", async () => {
+    await ctx.db.user.createMany({ data: [{ tgId: 555n, lang: "uz" }, { tgId: BigInt(ADMIN), lang: "uz" }] });
     await text(555, "/start");
     expect(sentTo(555)[0].payload.reply_markup.inline_keyboard.flat().map((b: any) => b.text)).toEqual(["Mini App'ni ochish"]);
     await text(ADMIN, "/start");
@@ -47,7 +48,7 @@ describe("buyurtma API", () => {
     expect(res.body.price).toBeNull();
     expect((await ctx.db.order.findFirstOrThrow()).script).toBe(script);
     expect(await ctx.db.ledgerEntry.count()).toBe(0);
-    expect(sentTo(5).at(-1)!.payload.text).toContain("narxi tez orada yuboriladi");
+    expect(sentTo(5).at(-1)!.payload.text).toContain("Narxi tez orada yuboriladi");
   });
 
   it("validatsiya, ikki marta yuborish va ochiq buyurtmalar limiti", async () => {

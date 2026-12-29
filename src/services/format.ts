@@ -5,29 +5,31 @@ import { adminIds } from "../auth.js";
 import { formatDuration, formatSom } from "../money.js";
 import { send } from "./notify.js";
 import { splitText } from "./text.js";
+import { rich, type Rich } from "./rich.js";
+import { langOf, t } from "../i18n.js";
 
 export type FullOrder = Order & { user: User };
 
 const voiceLine = (o: Order) =>
   o.voice ? `kerak: ${o.languageName}, ${o.voiceGender === "male" ? "erkak" : "ayol"} ovozi` : "kerak emas";
 
-export function orderDetails(o: FullOrder): string {
-  return [
-    `Mijoz: ${o.user.firstName || "-"}`,
-    `Username: ${o.user.username ? "@" + o.user.username : "yo'q"}`,
-    `ID: ${o.user.tgId}`,
+/** Admin xabari: bir qarashda o'qiladigan qisqa qatorlar, ssenariy alohida blockquote da. */
+export function orderDetails(o: FullOrder, title = `Buyurtma #${o.id}`): Rich {
+  return rich(
+    title,
     "",
-    `Tur: ${o.typeName}`,
-    `Format: ${o.format}`,
+    { bold: `${o.typeName} · ${o.format}` },
     `Ovoz: ${voiceLine(o)}`,
-    `Izoh: ${o.note || "-"}`,
-    `Namuna havolasi: ${o.refLink || "-"}`,
-    `Namuna rasmlar: ${o.imageIds.length} ta`,
-    ...(o.seconds && o.price ? ["", `Uzunlik: ${formatDuration(o.seconds)}`, `Narx: ${formatSom(o.price)}`] : []),
+    ...(o.seconds && o.price ? [`Uzunlik: ${formatDuration(o.seconds)} · Narx: ${formatSom(o.price)}`] : []),
     "",
-    "Ssenariy:",
-    o.script,
-  ].join("\n");
+    `Mijoz: ${o.user.firstName || "-"}${o.user.username ? " (@" + o.user.username + ")" : ""}`,
+    `Mijoz tili: ${t(langOf(o.user.lang), "meta.name")}`,
+    `ID: ${o.user.tgId}`,
+    o.note && `Izoh: ${o.note}`,
+    o.refLink && `Namuna havolasi: ${o.refLink}`,
+    o.imageIds.length > 0 && `Namuna rasmlar: ${o.imageIds.length} ta`,
+    { quote: o.script },
+  );
 }
 
 export function claudePrompt(o: Order): string {
@@ -66,7 +68,7 @@ export async function notifyNewOrder(ctx: Ctx, orderId: number) {
   const order = await ctx.db.order.findUniqueOrThrow({ where: { id: orderId }, include: { user: true } });
   const images = await ctx.db.media.findMany({ where: { id: { in: order.imageIds } } });
   for (const admin of await adminIds(ctx)) {
-    await send(ctx, admin, `🆕 Buyurtma #${order.id}\n\n${orderDetails(order)}`, newOrderKeyboard(order.id));
+    await send(ctx, admin, orderDetails(order, `🆕 Buyurtma #${order.id}`), newOrderKeyboard(order.id));
     for (const img of images) {
       try {
         const file = new InputFile(Buffer.from(img.data), `buyurtma-${order.id}.${img.mime.split("/")[1]}`);

@@ -5,6 +5,7 @@ import { loadEnv } from "./env.js";
 import type { Ctx } from "./context.js";
 import { createApp } from "./api/app.js";
 import { setupBot } from "./bot/index.js";
+import { setupBotProfile } from "./services/lang.js";
 import { expireOffers } from "./services/orders.js";
 import { expirePayments } from "./services/payments.js";
 import { resumeBroadcasts } from "./services/broadcast.js";
@@ -32,7 +33,7 @@ async function poll() {
       await bot.start({
         onStart: (me) => {
           console.log(`Bot @${me.username} ishga tushdi`);
-          void setMenuButton();
+          void setupBotProfile(ctx);
         },
       });
       return;
@@ -44,17 +45,6 @@ async function poll() {
       console.error("Bot boshqa joyda ham ishlayapti (409), 5 soniyadan so'ng qayta urinaman");
       await new Promise((r) => setTimeout(r, 5000));
     }
-  }
-}
-
-/** Chatdagi menyu tugmasi Mini App'ni ochadi. Manzil https bo'lmasa o'zgartirilmaydi. */
-async function setMenuButton() {
-  if (!env.webAppUrl.startsWith("https://")) return;
-  try {
-    await bot.api.setChatMenuButton({ menu_button: { type: "web_app", text: "Ochish", web_app: { url: env.webAppUrl + "/" } } });
-    console.log("Menyu tugmasi o'rnatildi");
-  } catch (e) {
-    console.error("Menyu tugmasi o'rnatilmadi:", (e as Error).message);
   }
 }
 

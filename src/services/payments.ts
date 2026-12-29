@@ -2,7 +2,9 @@ import { randomInt } from "node:crypto";
 import { Prisma, type Payment, type User } from "@prisma/client";
 import { InlineKeyboard } from "grammy";
 import type { Ctx } from "../context.js";
-import { AppError } from "../errors.js";
+import { AppError, fail } from "../errors.js";
+import { t as tr } from "../i18n.js";
+import { rich } from "./rich.js";
 import { isAdmin } from "../auth.js";
 import { formatSom } from "../money.js";
 import { getSettings } from "./settings.js";
@@ -15,7 +17,7 @@ export const PAYMENT_TTL = 15 * 60_000;
 const COOLDOWN = 24 * 3600_000;
 const MAX_PENDING = 3;
 
-const down = () => new AppError("payments_down", "To'lov vaqtincha ishlamayapti", 503);
+const down = () => fail("payments_down", "payments_down", 503);
 
 export async function expirePayments(ctx: Ctx) {
   await ctx.db.payment.updateMany({
@@ -35,7 +37,7 @@ export async function createPayment(
   if (!ctx.payments.enabled || !ctx.payments.healthy) throw down();
   const s = await getSettings(ctx);
   if (requested < BigInt(s.minTopup) || requested > BigInt(s.maxTopup)) {
-    throw new AppError("bad_amount", `Summa ${formatSom(BigInt(s.minTopup))} dan ${formatSom(BigInt(s.maxTopup))} gacha bo'lsin`);
+    throw fail("bad_amount", "bad_amount", 400, { min: BigInt(s.minTopup), max: BigInt(s.maxTopup) });
   }
   if (requested % 100n !== 0n) requested += 100n - (requested % 100n);
   await expirePayments(ctx);
@@ -46,7 +48,7 @@ export async function createPayment(
   if (same) {
     return orderId ? ctx.db.payment.update({ where: { id: same.id }, data: { orderId } }) : same;
   }
-  if (pending.length >= MAX_PENDING) throw new AppError("limit", "Avvalgi to'lovlarni yakunlang yoki bekor qiling", 429);
+  if (pending.length >= MAX_PENDING) throw fail("limit", "pending_limit", 429);
 
   const cards = await ctx.db.card.findMany({ where: { active: true } });
   if (!cards.length) throw down();
@@ -70,7 +72,7 @@ export async function createPayment(
       if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
     }
   }
-  throw new AppError("busy", "Hozir bo'sh summa topilmadi, birozdan so'ng urinib ko'ring", 503);
+  throw fail("busy", "busy_amount", 503);
 }
 
 export async function cancelPayment(ctx: Ctx, user: User, id: number) {
@@ -83,16 +85,17 @@ export async function cancelPayment(ctx: Ctx, user: User, id: number) {
 async function announceCredit(ctx: Ctx, userId: number, amount: bigint, orderId: number | null) {
   const user = await ctx.db.user.findUniqueOrThrow({ where: { id: userId } });
   const kb = new InlineKeyboard();
+  const lang = user.lang;
   let tail = "";
   if (orderId) {
     const order = await ctx.db.order.findUnique({ where: { id: orderId } });
     if (order?.status === "AWAITING_CONFIRM" && order.price) {
-      kb.text("✅ Tasdiqlash", `c:ok:${order.id}:${order.price}`);
-      webAppButton(ctx, kb, "Buyurtmani ochish", `/?screen=order&id=${order.id}`);
-      tail = `\nEndi buyurtma #${order.id} ni tasdiqlashingiz mumkin.`;
+      kb.text(tr(lang, "btn.confirm"), `c:ok:${order.id}:${order.price}`);
+      webAppButton(ctx, kb, tr(lang, "btn.open_order"), `/?screen=order&id=${order.id}`);
+      tail = tr(lang, "msg.credited_confirm", { id: order.id });
     }
   }
-  await send(ctx, user.tgId, `💳 Balansingiz ${formatSom(amount)} ga to'ldirildi. Balans: ${formatSom(user.balance)}.${tail}`, kb);
+  await send(ctx, user.tgId, rich(tr(lang, "msg.credited"), tr(lang, "msg.credited_text", { amount, balance: user.balance }), tail || null), kb);
 }
 
 export type Incoming = Transfer & { chatId: bigint; messageId: number };

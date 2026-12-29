@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Ctx } from "../context.js";
-import { AppError } from "../errors.js";
+import { fail } from "../errors.js";
 
 export const MAX_IMAGE = 5 * 1024 * 1024;
 export const MAX_VIDEO_SAMPLE = 20 * 1024 * 1024;
@@ -16,12 +16,12 @@ export function sniffMime(b: Buffer): string | null {
 
 export async function saveMedia(ctx: Ctx, ownerTgId: bigint, data: Buffer, allowVideo: boolean) {
   const mime = sniffMime(data);
-  if (!mime || (mime === "video/mp4" && !allowVideo)) throw new AppError("bad_file", "Faqat JPG, PNG yoki WEBP rasm yuboring");
-  if (data.length > (mime === "video/mp4" ? MAX_VIDEO_SAMPLE : MAX_IMAGE)) throw new AppError("too_big", "Fayl juda katta", 413);
+  if (!mime || (mime === "video/mp4" && !allowVideo)) throw fail("bad_file", "bad_file");
+  if (data.length > (mime === "video/mp4" ? MAX_VIDEO_SAMPLE : MAX_IMAGE)) throw fail("too_big", "file_too_big", 413);
   if (!allowVideo) {
     const since = new Date(ctx.now().getTime() - 24 * 3600_000);
     if ((await ctx.db.media.count({ where: { ownerTgId, createdAt: { gte: since } } })) >= 30) {
-      throw new AppError("limit", "Bugungi rasm yuklash limiti tugadi", 429);
+      throw fail("limit", "upload_limit", 429);
     }
   }
   return ctx.db.media.create({ data: { ownerTgId, mime, data: Uint8Array.from(data), createdAt: ctx.now() }, select: { id: true, mime: true } });

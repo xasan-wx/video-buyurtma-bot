@@ -7,7 +7,9 @@ import { calcPrice, formatDuration, formatSom, MAX_SECONDS } from "../money.js";
 import { getSettings } from "./settings.js";
 import { OPEN_STATUSES, STATUS_LABEL, transition } from "./status.js";
 import { applyLedger } from "./ledger.js";
-import { send, webAppButton } from "./notify.js";
+import { orderCard, send, webAppButton } from "./notify.js";
+import { t } from "../i18n.js";
+import { rich } from "./rich.js";
 import { setState } from "./session.js";
 import { audit } from "./audit.js";
 
@@ -32,7 +34,8 @@ export async function claim(ctx: Ctx, actor: Actor, orderId: number) {
   if (order.status === "NEW") {
     const moved = await ctx.db.order.updateMany({ where: { id: orderId, status: "NEW" }, data: { status: "AWAITING_PRICE" } });
     if (moved.count) {
-      await send(ctx, order.user.tgId, `Buyurtma #${orderId}: narx hisoblanmoqda.`);
+      await orderCard(ctx, order.user.tgId, orderId,
+        rich(t(order.user.lang, "msg.pricing", { id: orderId }), t(order.user.lang, "msg.pricing_text")));
       order = { ...order, status: "AWAITING_PRICE" };
     }
   }
@@ -61,9 +64,15 @@ export async function sendOffer(ctx: Ctx, actor: Actor, orderId: number, seconds
     transition(tx, orderId, ["AWAITING_PRICE", "AWAITING_CONFIRM"], "AWAITING_CONFIRM", {
       seconds, price, offerExpiresAt: new Date(ctx.now().getTime() + s.offerHours * 3600_000),
     }));
-  const kb = new InlineKeyboard().text("✅ Tasdiqlash", `c:ok:${orderId}:${price}`).text("Bekor qilish", `c:no:${orderId}`);
-  await send(ctx, order.user.tgId,
-    `Buyurtma #${orderId}\nVideongiz ${formatDuration(seconds)} daqiqa bo'ladi, narxi ${formatSom(price)}.\n\nTaklif ${s.offerHours} soat amal qiladi.`, kb);
+  const lang = order.user.lang;
+  const kb = new InlineKeyboard()
+    .text(t(lang, "btn.confirm"), `c:ok:${orderId}:${price}`).text(t(lang, "btn.decline"), `c:no:${orderId}`);
+  await orderCard(ctx, order.user.tgId, orderId, rich(
+    t(lang, "msg.offer", { id: orderId }),
+    t(lang, "msg.offer_text", { duration: formatDuration(seconds), price }),
+    "",
+    t(lang, "msg.offer_ttl", { hours: s.offerHours }),
+  ), kb, true);
   await audit(ctx, actor.tgId, "offer", `#${orderId} ${formatDuration(seconds)} ${formatSom(price)}${manualPrice ? " (qo'lda)" : ""}`);
   return order;
 }
@@ -73,10 +82,11 @@ export async function askQuestion(ctx: Ctx, actor: Actor, orderId: number, raw: 
   const order = await claim(ctx, actor, orderId);
   await ctx.db.orderMessage.create({ data: { orderId, fromAdmin: true, authorId: actor.tgId, text, createdAt: ctx.now() } });
   await setState(ctx, order.user.tgId, { k: "answer", orderId });
-  const kb = new InlineKeyboard().text("✍️ Javob berish", `c:ans:${orderId}`);
-  webAppButton(ctx, kb, "Buyurtmani ochish", `/?screen=order&id=${orderId}`);
-  const ok = await send(ctx, order.user.tgId,
-    `❓ Buyurtma #${orderId} bo'yicha savol:\n\n${text}\n\nJavobingizni shu yerga yozing.`, kb);
+  const lang = order.user.lang;
+  const kb = new InlineKeyboard().text(t(lang, "btn.answer"), `c:ans:${orderId}`);
+  webAppButton(ctx, kb, t(lang, "btn.open_order"), `/?screen=order&id=${orderId}`);
+  const ok = Boolean(await send(ctx, order.user.tgId,
+    rich(t(lang, "msg.question", { id: orderId }), { quote: text }, "", t(lang, "msg.question_hint")), kb));
   await audit(ctx, actor.tgId, "question", `#${orderId}`);
   return ok;
 }
@@ -86,7 +96,8 @@ export async function rejectOrder(ctx: Ctx, actor: Actor, orderId: number, raw: 
   await claim(ctx, actor, orderId);
   const order = await ctx.db.$transaction((tx) =>
     transition(tx, orderId, ["NEW", "AWAITING_PRICE", "AWAITING_CONFIRM"], "REJECTED", { rejectReason: reason }));
-  await send(ctx, order.user.tgId, `❌ Buyurtma #${orderId} rad etildi.\nSabab: ${reason}`);
+  await orderCard(ctx, order.user.tgId, orderId, rich(
+    t(order.user.lang, "msg.rejected", { id: orderId }), t(order.user.lang, "msg.reason", { reason })), undefined, true);
   await audit(ctx, actor.tgId, "reject", `#${orderId}: ${reason}`);
   return order;
 }
@@ -105,8 +116,12 @@ export async function cancelByAdmin(ctx: Ctx, actor: Actor, orderId: number, raw
       : false;
     return { order, refunded };
   });
-  await send(ctx, order.user.tgId,
-    `Buyurtma #${orderId} bekor qilindi.\nSabab: ${reason}${refunded ? `\n${formatSom(order.price!)} balansingizga qaytarildi.` : ""}`);
+  const lang = order.user.lang;
+  await orderCard(ctx, order.user.tgId, orderId, rich(
+    t(lang, "msg.canceled", { id: orderId }),
+    t(lang, "msg.reason", { reason }),
+    refunded && t(lang, "msg.refunded", { price: order.price! }),
+  ), undefined, true);
   await audit(ctx, actor.tgId, "cancel", `#${orderId}${refunded ? " (pul qaytarildi)" : ""}: ${reason}`);
   return order;
 }
@@ -114,7 +129,8 @@ export async function cancelByAdmin(ctx: Ctx, actor: Actor, orderId: number, raw
 export async function startWork(ctx: Ctx, actor: Actor, orderId: number) {
   await claim(ctx, actor, orderId);
   const order = await ctx.db.$transaction((tx) => transition(tx, orderId, ["PAID"], "IN_PROGRESS"));
-  await send(ctx, order.user.tgId, `🛠 Buyurtma #${orderId} tayyorlanmoqda.`);
+  await orderCard(ctx, order.user.tgId, orderId,
+    rich(t(order.user.lang, "msg.started", { id: orderId }), t(order.user.lang, "msg.started_text")));
   await audit(ctx, actor.tgId, "start", `#${orderId}`);
   return order;
 }

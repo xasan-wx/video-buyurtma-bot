@@ -1,19 +1,14 @@
 import type { OrderStatus } from "@prisma/client";
 import type { Tx } from "../context.js";
-import { AppError } from "../errors.js";
+import { fail } from "../errors.js";
+import { t } from "../i18n.js";
 
-export const STATUS_LABEL: Record<OrderStatus, string> = {
-  NEW: "yangi",
-  AWAITING_PRICE: "narx kutilmoqda",
-  AWAITING_CONFIRM: "tasdiq kutilmoqda",
-  PAID: "to'landi",
-  IN_PROGRESS: "tayyorlanmoqda",
-  READY: "tayyor",
-  REVISION: "tuzatishda",
-  COMPLETED: "yakunlandi",
-  REJECTED: "rad etildi",
-  CANCELED: "bekor qilindi",
-};
+const STATUSES: OrderStatus[] = [
+  "NEW", "AWAITING_PRICE", "AWAITING_CONFIRM", "PAID", "IN_PROGRESS", "READY", "REVISION", "COMPLETED", "REJECTED", "CANCELED",
+];
+export const statusLabel = (status: OrderStatus, lang?: string | null) => t(lang, `status.${status}`);
+/** Admin uchun, o'zbekcha */
+export const STATUS_LABEL = Object.fromEntries(STATUSES.map((s) => [s, statusLabel(s)])) as Record<OrderStatus, string>;
 
 export const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   NEW: ["AWAITING_PRICE", "REJECTED", "CANCELED"],
@@ -44,6 +39,6 @@ export async function transition(
     where: { id: orderId, status: { in: allowed } },
     data: { ...data, status: to },
   });
-  if (count === 0) throw new AppError("bad_state", "Bu amal buyurtmaning hozirgi holatida mumkin emas", 409);
+  if (count === 0) throw fail("bad_state", "bad_state", 409);
   return tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { user: true } });
 }

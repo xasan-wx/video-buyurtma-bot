@@ -1,11 +1,10 @@
-import { Bot, InlineKeyboard, type Context } from "grammy";
+import { Bot, type Context } from "grammy";
 import type { Ctx } from "../context.js";
-import { isAdmin } from "../auth.js";
 import { upsertUser } from "../services/users.js";
-import { getSettings } from "../services/settings.js";
-import { missingChannels } from "../services/channels.js";
-import { webAppButton } from "../services/notify.js";
-import { AppError } from "../errors.js";
+import { AppError, userMessage } from "../errors.js";
+import { isLang, t } from "../i18n.js";
+import { setLang } from "../services/lang.js";
+import { askLanguage, sendStart } from "./start.js";
 import { clearState, getState } from "../services/session.js";
 import { adminText, setupAdminBot } from "./admin.js";
 import { customerText, setupCustomerBot } from "./customer.js";
@@ -25,35 +24,6 @@ function floodGuard() {
   };
 }
 
-async function sendStart(ctx: Ctx, c: Context) {
-  const tgId = BigInt(c.from!.id);
-  const user = await upsertUser(ctx, c.from!);
-  const admin = await isAdmin(ctx, tgId);
-  const kb = new InlineKeyboard();
-
-  if (admin) {
-    webAppButton(ctx, kb, "Admin panel", "/admin").row();
-    webAppButton(ctx, kb, "Mini App");
-    const note = ctx.env.webAppUrl.startsWith("https://") ? "" : "\n\nWEBAPP_URL sozlanmagan, tugmalar hozircha ko'rinmaydi.";
-    await c.reply("Salom, admin!" + note, { reply_markup: kb });
-    return;
-  }
-
-  const settings = await getSettings(ctx);
-  if (settings.maintenance) return void (await c.reply("🛠 Texnik ishlar olib borilmoqda. Birozdan so'ng urinib ko'ring."));
-  if (user.blocked) return void (await c.reply("Hisobingiz bloklangan."));
-
-  const missing = await missingChannels(ctx, tgId);
-  if (missing.length) {
-    for (const ch of missing) kb.url(ch.title, ch.url).row();
-    kb.text("✅ Tekshirish", "c:sub");
-    await c.reply("Botdan foydalanish uchun quyidagi kanallarga a'zo bo'ling:", { reply_markup: kb });
-    return;
-  }
-  webAppButton(ctx, kb, "Mini App'ni ochish");
-  await c.reply("Salom! Video buyurtma berish uchun Mini App'ni oching.", { reply_markup: kb });
-}
-
 export function setupBot(bot: Bot, ctx: Ctx) {
   const pm = bot.chatType("private");
   bot.use(floodGuard());
@@ -62,13 +32,24 @@ export function setupBot(bot: Bot, ctx: Ctx) {
     await clearState(ctx, BigInt(c.from.id));
     await sendStart(ctx, c);
   });
+  pm.command("language", async (c) => {
+    await upsertUser(ctx, c.from);
+    await askLanguage(c);
+  });
+  pm.callbackQuery(/^l:([a-z-]+)$/, async (c) => {
+    const lang = (c.match as RegExpMatchArray)[1];
+    await c.answerCallbackQuery();
+    if (!isLang(lang)) return;
+    const user = await setLang(ctx, await upsertUser(ctx, c.from), lang);
+    await sendStart(ctx, c, true, user);
+  });
   pm.callbackQuery("c:sub", async (c) => {
     await c.answerCallbackQuery();
-    await sendStart(ctx, c);
+    await sendStart(ctx, c, true);
   });
   pm.command("cancel", async (c) => {
     await clearState(ctx, BigInt(c.from.id));
-    await c.reply("Bekor qilindi.");
+    await c.reply(t((await upsertUser(ctx, c.from)).lang, "bot.canceled"));
   });
   setupAdminBot(bot, ctx);
   setupCustomerBot(bot, ctx);
@@ -81,7 +62,7 @@ export function setupBot(bot: Bot, ctx: Ctx) {
     } catch (e) {
       if (!(e instanceof AppError)) throw e;
       await clearState(ctx, BigInt(c.from.id));
-      await c.reply(e.message);
+      await c.reply(userMessage(e, (await upsertUser(ctx, c.from)).lang));
     }
   });
   bot.catch((err) => console.error("Bot xatosi:", err.error instanceof Error ? err.error.message : err.error));

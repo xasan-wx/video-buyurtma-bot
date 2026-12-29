@@ -1,5 +1,5 @@
 import type { Tx } from "../context.js";
-import { AppError } from "../errors.js";
+import { fail } from "../errors.js";
 
 export type LedgerKind = "topup" | "order_pay" | "order_refund" | "admin" | "promo" | "manual_match";
 
@@ -23,6 +23,6 @@ export async function applyLedger(
     where: { id: p.userId, ...(p.amount < 0n ? { balance: { gte: -p.amount } } : {}) },
     data: { balance: { increment: p.amount } },
   });
-  if (updated.count === 0) throw new AppError("insufficient", "Balans yetarli emas", 402);
+  if (updated.count === 0) throw fail("insufficient", "insufficient_short", 402);
   return true;
 }
