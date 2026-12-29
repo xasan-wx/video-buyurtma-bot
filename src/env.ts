@@ -16,6 +16,7 @@ const schema = z.object({
   RAILWAY_PUBLIC_DOMAIN: optional,
   PORT: optional,
   BOT_DISABLED: optional,
+  APP_SECRET: optional,
 });
 
 export type Env = {
@@ -29,6 +30,7 @@ export type Env = {
   webAppUrl: string;
   port: number;
   botDisabled: boolean;
+  appSecret: string;
 };
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -45,5 +47,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     webAppUrl: url.replace(/\/+$/, ""),
     port: Number(e.PORT) || 3000,
     botDisabled: e.BOT_DISABLED === "1",
+    appSecret: e.APP_SECRET || e.BOT_TOKEN,
   };
 }

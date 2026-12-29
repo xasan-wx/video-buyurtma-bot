@@ -1,0 +1,34 @@
+import "./json.js";
+import { Bot } from "grammy";
+import { PrismaClient } from "@prisma/client";
+import { loadEnv } from "./env.js";
+import type { Ctx } from "./context.js";
+import { createApp } from "./api/app.js";
+import { setupBot } from "./bot/index.js";
+
+const env = loadEnv();
+const db = new PrismaClient();
+const bot = new Bot(env.botToken);
+const ctx: Ctx = { db, api: bot.api, env, now: () => new Date(), payments: { enabled: false, healthy: false } };
+
+await db.$connect();
+setupBot(bot, ctx);
+const server = createApp(ctx).listen(env.port, () => console.log(`Server ${env.port}-portda ishga tushdi`));
+
+if (env.botDisabled) {
+  console.log("BOT_DISABLED=1: bot ishga tushirilmadi");
+} else {
+  bot.start({ onStart: (me) => console.log(`Bot @${me.username} ishga tushdi`) }).catch((e) => {
+    console.error("Bot to'xtadi:", (e as Error).message);
+    process.exit(1);
+  });
+}
+
+async function shutdown() {
+  if (!env.botDisabled) await bot.stop();
+  server.close();
+  await db.$disconnect();
+  process.exit(0);
+}
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);

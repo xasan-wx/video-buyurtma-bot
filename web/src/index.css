@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0a0a0c;
+  --color-card: #141418;
+  --color-line: #26262d;
+  --color-muted: #8b8b96;
+  --color-green: #2fdb7f;
+  --color-violet: #7c5cff;
+}
+
+:root { color-scheme: dark; }
+html, body { background: var(--color-bg); color: #f2f2f5; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; overscroll-behavior-y: none; }
+
+.safe {
+  padding-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px) + 16px);
+  padding-bottom: calc(var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 24px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* iOS input'ga bosganda kattalashtirmasligi uchun 16px */
+input, textarea, select {
+  width: 100%; font-size: 16px; background: var(--color-card); border: 1px solid var(--color-line);
+  border-radius: 14px; padding: 12px 14px; color: inherit; outline: none;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--color-violet); }
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--color-green); }
+input[type="file"] { padding: 9px; font-size: 14px; }
