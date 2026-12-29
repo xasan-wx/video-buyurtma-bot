@@ -146,6 +146,15 @@ describe("tasdiqlash va pul", () => {
 });
 
 describe("savol va rad etish", () => {
+  it("/start eski kutish holatini tozalaydi", async () => {
+    const id = await newOrder();
+    await t.click(ADMIN, `a:price:${id}`);
+    await t.text(ADMIN, "/start");
+    calls.length = 0;
+    await t.text(ADMIN, "2");
+    expect(t.textsTo(ADMIN)).not.toContain("Narx:");
+  });
+
   it("savol mijozga boradi, javob buyurtmaga bog'lanib adminga keladi", async () => {
     const id = await newOrder();
     await t.click(ADMIN, `a:ask:${id}`);

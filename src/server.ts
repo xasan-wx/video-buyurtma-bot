@@ -1,5 +1,5 @@
 import "./json.js";
-import { Bot } from "grammy";
+import { Bot, GrammyError } from "grammy";
 import { PrismaClient } from "@prisma/client";
 import { loadEnv } from "./env.js";
 import type { Ctx } from "./context.js";
@@ -22,10 +22,24 @@ const server = createApp(ctx).listen(env.port, () => console.log(`Server ${env.p
 if (env.botDisabled) {
   console.log("BOT_DISABLED=1: bot ishga tushirilmadi");
 } else {
-  bot.start({ onStart: (me) => console.log(`Bot @${me.username} ishga tushdi`) }).catch((e) => {
-    console.error("Bot to'xtadi:", (e as Error).message);
-    process.exit(1);
-  });
+  void poll();
+}
+
+/** Deploy paytida eski nusxa hali ishlayotgan bo'lsa (409) kutib qayta uriniladi. */
+async function poll() {
+  for (;;) {
+    try {
+      await bot.start({ onStart: (me) => console.log(`Bot @${me.username} ishga tushdi`) });
+      return;
+    } catch (e) {
+      if (!(e instanceof GrammyError && e.error_code === 409)) {
+        console.error("Bot to'xtadi:", (e as Error).message);
+        process.exit(1);
+      }
+      console.error("Bot boshqa joyda ham ishlayapti (409), 5 soniyadan so'ng qayta urinaman");
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
 }
 
 await resumeBroadcasts(ctx);

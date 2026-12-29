@@ -57,7 +57,11 @@ async function sendStart(ctx: Ctx, c: Context) {
 export function setupBot(bot: Bot, ctx: Ctx) {
   const pm = bot.chatType("private");
   bot.use(floodGuard());
-  pm.command("start", (c) => sendStart(ctx, c));
+  pm.command("start", async (c) => {
+    // Eski "javob kutilmoqda" holati tozalanadi
+    await clearState(ctx, BigInt(c.from.id));
+    await sendStart(ctx, c);
+  });
   pm.callbackQuery("c:sub", async (c) => {
     await c.answerCallbackQuery();
     await sendStart(ctx, c);

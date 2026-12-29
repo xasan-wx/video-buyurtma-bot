@@ -14,8 +14,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
     "start": "prisma migrate deploy && node dist/server.js",
     "session": "tsx scripts/session.ts",
-    "test": "vitest run",
-    "postinstall": "prisma generate"
+    "pretest": "prisma generate",
+    "test": "vitest run"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -16,7 +16,7 @@ import { acceptVideo, requestFix, resendVideo } from "../services/delivery.js";
 
 export function userRoutes(ctx: Ctx) {
   const r = Router();
-  const strict = userLimit(12);
+  const strict = userLimit(20);
 
   async function requireSubscribed(req: AuthRequest) {
     if (!req.admin && (await missingChannels(ctx, req.user.tgId)).length) {

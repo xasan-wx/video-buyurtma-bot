@@ -37,6 +37,7 @@ export async function startCardXabar(ctx: Ctx): Promise<() => Promise<void>> {
   const run = createSyncRunner(ctx, source, botId);
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
+  let connectAlerted = false;
 
   async function connect() {
     try {
@@ -51,15 +52,20 @@ export async function startCardXabar(ctx: Ctx): Promise<() => Promise<void>> {
     } catch (e) {
       console.error("CardXabar ulanmadi:", (e as Error).message);
       ctx.payments.healthy = false;
-      await sendAdmins(ctx, "🔴 CardXabar ulanmadi, avtomatik to'lov ishlamayapti. Sessiyani tekshiring (npm run session).");
+      if (!connectAlerted) {
+        connectAlerted = true;
+        await sendAdmins(ctx, "🔴 CardXabar ulanmadi, avtomatik to'lov ishlamayapti. Sessiyani tekshiring (npm run session).");
+      }
       // Tarmoq xatosi bo'lsa keyinroq qayta uriniladi
       if (!stopped) setTimeout(() => void connect(), 5 * 60_000).unref();
     }
   }
-  void connect();
+  // Railway'da yangi deploy paytida eski nusxa to'xtab ulgursin: bitta sessiya ikki joyda ishlamasligi kerak
+  const startTimer = setTimeout(() => void connect(), process.env.RAILWAY_ENVIRONMENT ? 20_000 : 0);
 
   return async () => {
     stopped = true;
+    clearTimeout(startTimer);
     clearInterval(timer);
     await client.disconnect().catch(() => {});
   };
