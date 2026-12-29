@@ -6,6 +6,8 @@ import type { Ctx } from "./context.js";
 import { createApp } from "./api/app.js";
 import { setupBot } from "./bot/index.js";
 import { expireOffers } from "./services/orders.js";
+import { expirePayments } from "./services/payments.js";
+import { startCardXabar } from "./cardxabar/listener.js";
 
 const env = loadEnv();
 const db = new PrismaClient();
@@ -25,12 +27,15 @@ if (env.botDisabled) {
   });
 }
 
+const stopCardXabar = await startCardXabar(ctx);
 const jobs = setInterval(() => {
   expireOffers(ctx).catch((e) => console.error("Taklif muddati tekshiruvi:", (e as Error).message));
+  expirePayments(ctx).catch((e) => console.error("To'lov muddati tekshiruvi:", (e as Error).message));
 }, 60_000);
 
 async function shutdown() {
   clearInterval(jobs);
+  await stopCardXabar();
   if (!env.botDisabled) await bot.stop();
   server.close();
   await db.$disconnect();

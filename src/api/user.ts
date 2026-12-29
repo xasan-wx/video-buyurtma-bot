@@ -1,4 +1,5 @@
 import express, { Router } from "express";
+import { z } from "zod";
 import type { Ctx } from "../context.js";
 import { AppError } from "../errors.js";
 import { getSettings } from "../services/settings.js";
@@ -8,6 +9,8 @@ import { missingChannels } from "../services/channels.js";
 import { handle, idParam, userLimit, type AuthRequest } from "./common.js";
 import { orderView } from "./view.js";
 import { clearState } from "../services/session.js";
+import { createPayment, cancelPayment } from "../services/payments.js";
+import type { Payment } from "@prisma/client";
 
 export function userRoutes(ctx: Ctx) {
   const r = Router();
@@ -91,6 +94,39 @@ export function userRoutes(ctx: Ctx) {
   r.post("/orders/:id/answer", strict, handle(async (req) => {
     await answerQuestion(ctx, req.user, idParam(req), req.body?.text);
     await clearState(ctx, req.user.tgId);
+  }));
+
+  const paymentView = (p: Payment) => ({
+    id: p.id, status: p.status, amount: p.amount, cardNumber: p.cardNumber, cardHolder: p.cardHolder,
+    secondsLeft: Math.max(0, Math.floor((p.expiresAt.getTime() - ctx.now().getTime()) / 1000)), orderId: p.orderId,
+  });
+
+  r.post("/topups", strict, handle(async (req) => {
+    await requireSubscribed(req);
+    const body = z.object({ amount: z.string().regex(/^\d{1,15}$/), orderId: z.number().int().positive().nullish() }).parse(req.body);
+    return paymentView(await createPayment(ctx, req.user, BigInt(body.amount), body.orderId ?? undefined));
+  }));
+
+  r.get("/topups/:id", handle(async (req) => {
+    const p = await ctx.db.payment.findFirst({ where: { id: idParam(req), userId: req.user.id } });
+    if (!p) throw new AppError("not_found", "To'lov topilmadi", 404);
+    return paymentView(p);
+  }));
+
+  r.post("/topups/:id/cancel", strict, handle(async (req) => {
+    await cancelPayment(ctx, req.user, idParam(req));
+  }));
+
+  r.get("/history", handle(async (req) => {
+    const rows = await ctx.db.ledgerEntry.findMany({ where: { userId: req.user.id }, orderBy: { id: "desc" }, take: 100 });
+    const labels: Record<string, string> = {
+      topup: "Balans to'ldirildi", order_pay: "Buyurtma to'lovi", order_refund: "Pul qaytarildi",
+      admin: "Admin o'zgartirdi", promo: "Promo-kod", manual_match: "To'lov biriktirildi",
+    };
+    return rows.map((e) => ({
+      id: e.id, amount: e.amount, createdAt: e.createdAt,
+      label: `${labels[e.kind] ?? e.kind}${e.orderId ? ` #${e.orderId}` : ""}${e.reason ? `: ${e.reason}` : ""}`,
+    }));
   }));
 
   return r;
